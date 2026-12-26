@@ -6,10 +6,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: unzip -o godhuly-hazary.zip
+      - name: Add my icons
+        run: |
+          if [ -f icons.txt ]; then python3 -c "p='app/src/main/assets/index.html';s=open(p,encoding='utf-8').read();t=' '.join(open('icons.txt',encoding='utf-8-sig').read().split()).replace(chr(39),'').replace(chr(92),'').replace('<','');open(p,'w',encoding='utf-8').write(s.replace('/*MY_ICONS*/',t))"; fi
+      - name: Add my photos
+        run: |
+          python3 - <<'END'
+          import glob, os, re, shutil
+          found = sorted(f for f in glob.glob('*') if f.lower().endswith(('.jpg', '.jpeg', '.png', '.webp')))
+          names = []
+          if found:
+              os.makedirs('app/src/main/assets/icons', exist_ok=True)
+              for n, f in enumerate(found, 1):
+                  ext = f.lower().rsplit('.', 1)[1].replace('jpeg', 'jpg')
+                  names.append(f'icons/photo{n}.{ext}')
+                  shutil.copy(f, 'app/src/main/assets/' + names[-1])
+                  stem = f.rsplit('.', 1)[0]
+                  if stem.lower().startswith(('name-', 'name_')):
+                      key = ''.join(re.sub(r'[-_ (]*\d+\)?$', '', stem[5:]).lower().split())
+                      names[-1] += '|' + ''.join(c for c in key if c not in "'|<" and c != chr(92))
+              p = 'app/src/main/assets/index.html'
+              s = open(p, encoding='utf-8').read()
+              open(p, 'w', encoding='utf-8').write(s.replace('/*MY_PHOTOS*/', ' '.join(names)))
+          END
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.11.1 }
       - run: gradle assembleDebug
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Hazary.apk
       - uses: actions/upload-artifact@v4
-        with: { name: godhuly-hazary-apk, path: app/build/outputs/apk/debug/app-debug.apk }
+        with: { name: Hazary, path: Hazary.apk }
